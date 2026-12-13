@@ -15,7 +15,7 @@ export type { TileLayerState } from "./canvas/placeables/simplePlaceables";
 export { CanvasHud, type MenuEntry, type NoteConfigHandler } from "./canvas/hud/CanvasHud";
 export { defaultDrawingColor, setDrawingColor, drawingColorPatch, isGmDrawingsHidden, setGmDrawingsHidden } from "./canvas/hud/drawingFields";
 export { Hooks } from "./hooks/Hooks";
-export { segmentsCross } from "./canvas/geometry";
+export { movementBlockedByWall, pointToSegmentDistance, segmentsCross, segmentsIntersect } from "./canvas/geometry";
 export { escapeHTML } from "./utils/miscUtils";
 export { DocumentSheetV2, ActorSheetV2, ItemSheetV2 } from "./documents/sheets";
 export { DocumentSheetConfig } from "./documents/abstract/DocumentSheetConfig";

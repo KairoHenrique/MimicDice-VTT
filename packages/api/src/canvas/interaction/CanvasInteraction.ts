@@ -2,7 +2,7 @@ import * as PIXI from "pixi.js";
 import type { PlainObject } from "@tabbletop/common";
 import { Hooks } from "../../hooks/Hooks";
 import { currentGame, currentUi } from "../../runtime";
-import { segmentsCross, type Point } from "../geometry";
+import { movementBlockedByWall, type Point } from "../geometry";
 import type { PlaceableObject } from "../placeables/PlaceableObject";
 import type { Token } from "../placeables/Token";
 import type { Tile, Wall } from "../placeables/simplePlaceables";
@@ -663,7 +663,7 @@ export class CanvasInteraction {
     const from = { x: token.document.x + token.w / 2, y: token.document.y + token.h / 2 };
     const to = { x: Number(update.x) + token.w / 2, y: Number(update.y) + token.h / 2 };
     const walls = (this.canvas.walls?.placeables ?? []) as Wall[];
-    return walls.some((wall) => wall.blocks("move") && segmentsCross(from, to, wall.segment));
+    return walls.some((wall) => wall.blocks("move") && movementBlockedByWall(from, to, wall.segment, 2));
   }
 
   /** Hold tools need a deliberate press: held long enough and dragged across at least half a grid square. */
@@ -826,7 +826,7 @@ export class CanvasInteraction {
     let startY = target.document.y;
     if (!grid.isGridless) {
       const snapped = grid.getSnappedPoint({ x: target.document.x, y: target.document.y }, { mode: target.snapMode ?? "corner" });
-      if (snapped.x !== target.document.x || snapped.y !== target.document.y) {
+      if ((snapped.x !== target.document.x || snapped.y !== target.document.y) && !this.#blockedByWall(target, { x: snapped.x, y: snapped.y })) {
         startX = snapped.x;
         startY = snapped.y;
         target.position?.set?.(snapped.x, snapped.y);

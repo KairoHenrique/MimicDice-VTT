@@ -1,4 +1,4 @@
-import { Hooks, segmentsCross } from "@tabbletop/api";
+import { Hooks, movementBlockedByWall } from "@tabbletop/api";
 import { findOwnCharacter } from "../ui/actors/ownCharacter";
 import { isScenePaused } from "./scenePause";
 import { isMapLocked } from "./tableControls";
@@ -7,6 +7,7 @@ import { playFootstepSound } from "./audio/soundEffects";
 const VIEW_EDGE_MARGIN_RATIO = 0.15;
 const WALK_SPEED_SQUARES_PER_SEC = 4.5;
 const MIN_TAP_STEP_RATIO = 0.2;
+const WALL_CLEARANCE_PX = 2;
 
 const DIRECTIONS = [
   { action: "moveTokenUp", name: "Mover token para cima", key: "KeyW", vx: 0, vy: -1 },
@@ -22,6 +23,8 @@ let walkingTokens: any[] = [];
 let hasMovedInSession = false;
 let stepDistanceAccum = 0;
 let stepVariation = 0;
+let lastWalkDirKey = "";
+let commitQueue: Promise<void> = Promise.resolve();
 
 /** The GM's puppet first, then selected tokens; a player with nothing selected walks their own character. */
 function tokensToMove(): any[] {
@@ -50,7 +53,19 @@ function isBlockedByWall(token: any, from: { x: number; y: number }, to: { x: nu
   const centerFrom = { x: from.x + halfW, y: from.y + halfH };
   const centerTo = { x: to.x + halfW, y: to.y + halfH };
   const walls = (canvas.walls?.placeables ?? []) as any[];
-  return walls.some((wall) => wall.blocks?.("move") && segmentsCross(centerFrom, centerTo, wall.segment));
+  return walls.some((wall) => wall.blocks?.("move") && movementBlockedByWall(centerFrom, centerTo, wall.segment, WALL_CLEARANCE_PX));
+}
+
+function restoreFromSource(tokens: any[]): void {
+  for (const token of tokens) {
+    if (token.destroyed) continue;
+    const source = token.document?._source;
+    if (source && typeof source.x === "number" && typeof source.y === "number") {
+      token.document.x = source.x;
+      token.document.y = source.y;
+    }
+    token.refresh();
+  }
 }
 
 function announceDrag(tokens: any[], ended: boolean): void {
@@ -58,18 +73,27 @@ function announceDrag(tokens: any[], ended: boolean): void {
   Hooks.callAll("dragTokenPreview", previewData, ended);
 }
 
-async function commitMovement(tokens: any[]): Promise<void> {
-  if (!canvas.scene || tokens.length === 0) return;
-  const updates = tokens.map((token) => ({
-    _id: token.id,
-    x: Math.round(token.position.x),
-    y: Math.round(token.position.y),
-  }));
-  try {
-    await canvas.scene.updateEmbeddedDocuments("Token", updates);
-  } catch {
-    for (const token of tokens) if (!token.destroyed) token.refresh();
-  }
+function commitMovement(tokens: any[]): Promise<void> {
+  if (!canvas.scene || tokens.length === 0) return Promise.resolve();
+  const updates = tokens
+    .filter((token) => !token.destroyed)
+    .map((token) => ({
+      _id: token.id,
+      x: Math.round(token.position.x),
+      y: Math.round(token.position.y),
+    }));
+  if (updates.length === 0) return Promise.resolve();
+  const scene = canvas.scene;
+  commitQueue = commitQueue
+    .catch(() => undefined)
+    .then(async () => {
+      try {
+        await scene.updateEmbeddedDocuments("Token", updates);
+      } catch {
+        restoreFromSource(tokens);
+      }
+    });
+  return commitQueue;
 }
 
 function walkStep(timestamp: number): void {
@@ -91,6 +115,12 @@ function walkStep(timestamp: number): void {
 
   const length = Math.hypot(dirX, dirY);
   if (length > 0) {
+    const dirKey = `${dirX},${dirY}`;
+    if (lastWalkDirKey !== "" && lastWalkDirKey !== dirKey && hasMovedInSession) {
+      void commitMovement(walkingTokens);
+    }
+    lastWalkDirKey = dirKey;
+
     const normX = dirX / length;
     const normY = dirY / length;
     const gridSize = canvas.grid?.size || 100;
@@ -122,6 +152,8 @@ function walkStep(timestamp: number): void {
       }
 
       if (nextX !== current.x || nextY !== current.y) {
+        const rounded = { x: Math.round(nextX), y: Math.round(nextY) };
+        if (isBlockedByWall(token, current, rounded)) continue;
         const dist = Math.hypot(nextX - current.x, nextY - current.y);
         token.position.set(nextX, nextY);
         token.document.x = nextX;
@@ -157,6 +189,7 @@ function startWalking(): void {
 
   if (!walkingTokens[0].controlled) walkingTokens[0].control({ releaseOthers: true });
   hasMovedInSession = false;
+  lastWalkDirKey = "";
   lastFrameTime = performance.now();
   walkRafId = requestAnimationFrame(walkStep);
 }
@@ -187,6 +220,7 @@ async function finishWalking(): Promise<void> {
   }
   lastFrameTime = 0;
   stepDistanceAccum = 0;
+  lastWalkDirKey = "";
   const tokens = walkingTokens;
   walkingTokens = [];
 
@@ -215,11 +249,14 @@ async function finishWalking(): Promise<void> {
 
   if ((window as any).ui?.controls?.tool?.name === "stepRuler" && canvas.grid && !canvas.grid.isGridless) {
     for (const token of tokens) {
-      const snapped = canvas.grid.getSnappedPoint({ x: token.position.x, y: token.position.y }, { mode: token.snapMode ?? "corner" });
-      token.position.set(snapped.x, snapped.y);
-      token.document.x = snapped.x;
-      token.document.y = snapped.y;
-      token.refresh();
+      const current = { x: token.position.x, y: token.position.y };
+      const snapped = canvas.grid.getSnappedPoint(current, { mode: token.snapMode ?? "corner" });
+      if (!isBlockedByWall(token, current, snapped)) {
+        token.position.set(snapped.x, snapped.y);
+        token.document.x = snapped.x;
+        token.document.y = snapped.y;
+        token.refresh();
+      }
     }
   }
 

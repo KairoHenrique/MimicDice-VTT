@@ -102,6 +102,7 @@ async function renderInterface(): Promise<void> {
   Hooks.on("userConnected", () => void players.render());
   const refreshToolbar = () => void ui.hostToolbar.render();
   for (const hook of ["createActor", "deleteActor", "updateActor", "updateUser"]) Hooks.on(hook, refreshToolbar);
+  Hooks.on("updateUser", () => void ui.players?.render());
   if (needsOwnCharacter(game.user)) void ActorCreationDialog.openWelcome();
 }
 

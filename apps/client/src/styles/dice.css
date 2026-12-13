@@ -27,6 +27,14 @@
   font-size: 0.85em;
 }
 
+.chat-log-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .chat-log {
   flex: 1;
   list-style: none;
@@ -36,6 +44,58 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.chat-scroll-bottom {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 5;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--card, #1e222b);
+  color: var(--foreground, #f4f4f5);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 45%);
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.chat-scroll-bottom[hidden] {
+  display: none;
+}
+
+.chat-scroll-bottom:hover {
+  transform: translateY(1px);
+  background: var(--accent, #2b3140);
+}
+
+.chat-scroll-badge {
+  position: absolute;
+  top: -7px;
+  right: -6px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary, #3b82f6);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+.chat-scroll-badge[hidden] {
+  display: none;
 }
 
 .sidebar-tabs .item[data-unread]:not([data-unread=""])::after {

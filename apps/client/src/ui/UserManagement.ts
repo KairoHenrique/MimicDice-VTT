@@ -80,6 +80,7 @@ export class UserManagement extends DomApplication {
 
   #buildUserRow(user: PublicUserRecord): HTMLElement {
     const isSelf = user._id === game.userId;
+    const colorInput = this.#colorPicker(user);
     const roleSelect = h(
       "select",
       { title: "Papel", disabled: isSelf },
@@ -89,13 +90,37 @@ export class UserManagement extends DomApplication {
     const deleteButton = h("button", { type: "button", class: "icon", title: "Remover", disabled: isSelf }, h("i", { class: "fas fa-trash" }));
     deleteButton.addEventListener("click", () => void this.#deleteUser(user));
     const characterControl = isGameMasterAccount(user) ? h("span", { class: "hint" }, "vê tudo") : this.#characterSelect(user);
-    const row = h("li", { class: "user-row" }, h("span", { class: "user-name" }, user.name), characterControl, roleSelect, deleteButton);
+    const row = h("li", { class: "user-row" }, colorInput, h("span", { class: "user-name" }, user.name), characterControl, roleSelect, deleteButton);
     if (!isGameMasterAccount(user)) {
       const banButton = h("button", { type: "button", class: "icon danger", title: `Banir ${user.name}`, "aria-label": `Banir ${user.name}` }, h("i", { class: "fas fa-ban" }));
       banButton.addEventListener("click", () => void this.#banUser(user));
       row.append(banButton);
     }
     return row;
+  }
+
+  #colorPicker(user: PublicUserRecord): HTMLInputElement {
+    const input = h("input", {
+      type: "color",
+      class: "user-color-swatch",
+      value: user.color || "#3b82f6",
+      title: `Trocar cor de ${user.name}`,
+      "aria-label": `Cor de ${user.name}`,
+    });
+    input.addEventListener("change", () => void this.#changeColor(user, input.value));
+    return input;
+  }
+
+  async #changeColor(user: PublicUserRecord, color: string): Promise<void> {
+    const target = game.users.get(user._id);
+    if (!target) return;
+    try {
+      await target.update({ color });
+      ui.notifications.info(`Cor de ${user.name} atualizada.`);
+    } catch (error) {
+      ui.notifications.error(error instanceof Error ? error.message : "Falha ao trocar a cor");
+    }
+    await this.render();
   }
 
   /** Linking a character makes the player its owner, so its tokens are theirs to move as soon as they join. */

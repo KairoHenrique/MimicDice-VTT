@@ -1,6 +1,6 @@
 import * as PIXI from "pixi.js";
 import { currentCanvas } from "../runtime";
-import { computeVisibilityPolygon, segmentsCross, type Point, type Segment } from "./geometry";
+import { computeVisibilityPolygon, segmentsCross, segmentsIntersect, type Point, type Segment } from "./geometry";
 
 /** A directed segment from A to B with cached slope data, as used by package math. */
 export class Ray {
@@ -83,7 +83,8 @@ function blockingSegments(type: WallSense): Segment[] {
 
 /** True when the straight path from `origin` to `destination` crosses a wall that blocks `type`. */
 export function testWallCollision(origin: Point, destination: Point, { type = "move", mode = "any" }: { type?: WallSense; mode?: string } = {}): boolean | Point[] {
-  const hits = blockingSegments(type).filter((segment) => segmentsCross(origin, destination, segment));
+  const test = type === "move" ? segmentsIntersect : segmentsCross;
+  const hits = blockingSegments(type).filter((segment) => test(origin, destination, segment));
   if (mode === "all") return hits.map((segment) => ({ x: (segment.ax + segment.bx) / 2, y: (segment.ay + segment.by) / 2 }));
   return hits.length > 0;
 }

@@ -10,6 +10,7 @@ import { HttpError } from "../errors/HttpError";
 import type { DocumentActor, DocumentPermissionPolicy } from "./DocumentPermissionPolicy";
 import type { DocumentSourceValidator } from "./DocumentSourceValidator";
 import type { DoorAccessPolicy } from "./DoorAccessPolicy";
+import { isTokenMoveBlockedByWall } from "./wallCollision";
 import type { DocumentStore } from "./DocumentStore";
 import { embeddedCollection, resolveEmbeddedTarget, resolveParentChain, type DocumentNode } from "./documentTree";
 
@@ -152,6 +153,13 @@ export class DocumentService {
       const result = this.validator.prepareUpdate(target.definition, existing, rawChanges, author);
       this.permissions.assertMayChangeOwnership(actor, result.changes);
       this.permissions.assertActorChangeAllowed(actor, target.definition, existing, result.source);
+      if (
+        target.definition.name === "Token" &&
+        !author.isGameMaster &&
+        isTokenMoveBlockedByWall(target.ancestors[0]?.source ?? null, existing, result.source)
+      ) {
+        throw HttpError.forbidden("Uma parede bloqueia esse movimento.");
+      }
       return { before: deepClone(existing), after: result.source, changes: result.changes };
     });
     for (const entry of prepared) target.replace(entry.after);

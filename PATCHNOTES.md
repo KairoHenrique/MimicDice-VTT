@@ -1,5 +1,17 @@
 # Notas de versão
 
+## 1.7.13
+
+- **Correção definitiva de colisão com paredes:**
+  - Jogadores não conseguem mais atravessar paredes pelos cantos/extremidades, encostando com WASD ou pelo snap da régua de passos.
+  - Validação de paredes reforçada também no **servidor**, impedindo qualquer movimento de jogador através de paredes bloqueadoras ou portas fechadas/trancadas (o Mestre continua livre para atravessar).
+- **Trocar cor dos jogadores (círculo de cor):**
+  - Clique no círculo de cor no painel **Jogadores** (canto inferior esquerdo) ou na janela **Jogadores da mesa** para escolher a cor com seletor circular.
+  - O Mestre pode trocar a cor de qualquer jogador ou mestre, e cada jogador pode trocar a própria cor, com atualização em tempo real para todos.
+- **Botão de descer ao final do chat (estilo WhatsApp):**
+  - Novo botão flutuante com seta para baixo que aparece ao rolar para cima no chat e desce suavemente até a última mensagem.
+  - Mostra contador de novas mensagens recebidas enquanto você lê mensagens antigas sem puxar sua tela.
+
 ## 1.7.12
 
 - **Filtro de busca e tags nas cenas:**

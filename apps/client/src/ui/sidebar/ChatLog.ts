@@ -11,6 +11,7 @@ import { SIDEBAR_CONTENT_ID } from "./DocumentDirectory";
 
 const ROLL_MODE_LABELS: Readonly<Record<string, string>> = { publicroll: "Pública", gmroll: "Só o mestre", blindroll: "Às cegas", selfroll: "Só eu" };
 const DICE_SO_NICE_ID = "dice-so-nice";
+const SCROLL_BOTTOM_THRESHOLD_PX = 80;
 
 /** Foundry's chat (`ui.chat`): rolls, text messages and whispers, plus the ChatLog methods packages call. */
 export class ChatLog extends DomApplication {
@@ -29,8 +30,11 @@ export class ChatLog extends DomApplication {
   readonly #pool = new DicePool();
   #composer: ChatComposer | null = null;
   #log: HTMLOListElement | null = null;
+  #scrollButton: HTMLButtonElement | null = null;
+  #scrollBadge: HTMLSpanElement | null = null;
   #diceOrder: DiceOrder = readDiceOrder();
   #unread = 0;
+  #unseenBelow = 0;
 
   get tabName(): string {
     return ChatLog.tabName;
@@ -49,8 +53,18 @@ export class ChatLog extends DomApplication {
   buildContent(): Node[] {
     this.#log = h("ol", { id: "chat-log", class: "chat-log", "aria-live": "polite" });
     this.#log.addEventListener("click", (event) => void this.#onLogClick(event));
+    this.#log.addEventListener("scroll", () => this.#updateScrollButton(), { passive: true });
+    this.#scrollBadge = h("span", { class: "chat-scroll-badge", hidden: true });
+    this.#scrollButton = h(
+      "button",
+      { type: "button", class: "chat-scroll-bottom", hidden: true, title: "Ir para o final do chat", "aria-label": "Ir para o final do chat" },
+      this.#scrollBadge,
+      h("i", { class: "fa-solid fa-chevron-down", "aria-hidden": "true" }),
+    );
+    this.#scrollButton.addEventListener("click", () => this.scrollBottom({ smooth: true }));
+    const logWrap = h("div", { class: "chat-log-wrap" }, this.#log, this.#scrollButton);
     const filter = h("div", { class: "chat-filter" }, h("i", { class: "fa-solid fa-arrow-down-wide-short", "aria-hidden": "true" }), this.#buildDiceOrderSelect());
-    return [filter, this.#log, this.#buildRollForm()];
+    return [filter, logWrap, this.#buildRollForm()];
   }
 
   override async _onRender(context: object, options: RenderOptions): Promise<void> {
@@ -70,13 +84,20 @@ export class ChatLog extends DomApplication {
 
   async postOne(message: any, { before, notify = false }: { before?: string; notify?: boolean } = {}): Promise<void> {
     if (!this.#log || !message.visible) return;
+    const wasNearBottom = this.#isNearBottom();
     const element = await this.#renderMessage(message);
     const anchor = before ? this.#log.querySelector(`[data-message-id="${CSS.escape(before)}"]`) : null;
     const shouldAnimate = notify && message.isRoll && message.isContentVisible && this.#builtInAnimationEnabled();
     if (shouldAnimate) element.classList.add("rolling");
     if (anchor) anchor.before(element);
     else this.#log.append(element);
-    this.scrollBottom();
+    const isOwnMessage = message.author === game.userId;
+    if (wasNearBottom || isOwnMessage) {
+      this.scrollBottom();
+    } else if (notify) {
+      this.#unseenBelow += 1;
+      this.#updateScrollButton();
+    }
     if (notify) this.#markUnread();
     if (shouldAnimate) {
       await this.#tray.show(message.rolls, message.authorUser?.color);
@@ -92,10 +113,31 @@ export class ChatLog extends DomApplication {
 
   deleteMessage(messageId: string): void {
     this.#log?.querySelector(`[data-message-id="${CSS.escape(messageId)}"]`)?.remove();
+    this.#updateScrollButton();
   }
 
-  scrollBottom(): void {
-    if (this.#log) this.#log.scrollTop = this.#log.scrollHeight;
+  scrollBottom({ smooth = false }: { smooth?: boolean } = {}): void {
+    if (!this.#log) return;
+    if (smooth) this.#log.scrollTo({ top: this.#log.scrollHeight, behavior: "smooth" });
+    else this.#log.scrollTop = this.#log.scrollHeight;
+    this.#unseenBelow = 0;
+    this.#updateScrollButton();
+  }
+
+  #isNearBottom(): boolean {
+    if (!this.#log) return true;
+    return this.#log.scrollHeight - this.#log.scrollTop - this.#log.clientHeight <= SCROLL_BOTTOM_THRESHOLD_PX;
+  }
+
+  #updateScrollButton(): void {
+    if (!this.#scrollButton || !this.#log) return;
+    const nearBottom = this.#isNearBottom();
+    if (nearBottom) this.#unseenBelow = 0;
+    this.#scrollButton.hidden = nearBottom;
+    if (this.#scrollBadge) {
+      this.#scrollBadge.hidden = this.#unseenBelow <= 0;
+      this.#scrollBadge.textContent = this.#unseenBelow > 99 ? "99+" : String(this.#unseenBelow);
+    }
   }
 
   /** Packages call this after revealing a delayed message (e.g. once a 3D dice animation ends). */

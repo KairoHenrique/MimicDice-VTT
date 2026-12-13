@@ -98,6 +98,25 @@ function orientation(ax: number, ay: number, bx: number, by: number, cx: number,
   return value > 0 ? 1 : 2;
 }
 
+function onSegment(ax: number, ay: number, bx: number, by: number, px: number, py: number, epsilon = 1e-6): boolean {
+  return (
+    px >= Math.min(ax, bx) - epsilon &&
+    px <= Math.max(ax, bx) + epsilon &&
+    py >= Math.min(ay, by) - epsilon &&
+    py <= Math.max(ay, by) + epsilon
+  );
+}
+
+/** Shortest Euclidean distance from point `p` to the closed segment `wall`. */
+export function pointToSegmentDistance(p: Point, wall: Segment): number {
+  const dx = wall.bx - wall.ax;
+  const dy = wall.by - wall.ay;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq < 1e-12) return Math.hypot(p.x - wall.ax, p.y - wall.ay);
+  const t = clamp(((p.x - wall.ax) * dx + (p.y - wall.ay) * dy) / lenSq, 0, 1);
+  return Math.hypot(p.x - (wall.ax + t * dx), p.y - (wall.ay + t * dy));
+}
+
 /** True when the open segments properly cross (touching endpoints do not count as a crossing). */
 export function segmentsCross(from: Point, to: Point, wall: Segment): boolean {
   const first = orientation(from.x, from.y, to.x, to.y, wall.ax, wall.ay);
@@ -105,6 +124,39 @@ export function segmentsCross(from: Point, to: Point, wall: Segment): boolean {
   const third = orientation(wall.ax, wall.ay, wall.bx, wall.by, from.x, from.y);
   const fourth = orientation(wall.ax, wall.ay, wall.bx, wall.by, to.x, to.y);
   return first !== second && third !== fourth && first !== 0 && second !== 0 && third !== 0 && fourth !== 0;
+}
+
+/**
+ * True when the closed movement segment [from, to] intersects the closed wall segment,
+ * including passing through wall corners/endpoints or landing directly on the wall.
+ */
+export function segmentsIntersect(from: Point, to: Point, wall: Segment): boolean {
+  const first = orientation(from.x, from.y, to.x, to.y, wall.ax, wall.ay);
+  const second = orientation(from.x, from.y, to.x, to.y, wall.bx, wall.by);
+  const third = orientation(wall.ax, wall.ay, wall.bx, wall.by, from.x, from.y);
+  const fourth = orientation(wall.ax, wall.ay, wall.bx, wall.by, to.x, to.y);
+  if (first !== second && third !== fourth) return true;
+  if (first === 0 && onSegment(from.x, from.y, to.x, to.y, wall.ax, wall.ay)) return true;
+  if (second === 0 && onSegment(from.x, from.y, to.x, to.y, wall.bx, wall.by)) return true;
+  if (third === 0 && onSegment(wall.ax, wall.ay, wall.bx, wall.by, from.x, from.y)) return true;
+  if (fourth === 0 && onSegment(wall.ax, wall.ay, wall.bx, wall.by, to.x, to.y)) return true;
+  return false;
+}
+
+/**
+ * Movement collision check: blocks crossing, touching corners/endpoints, or approaching
+ * within `clearancePx` of a wall (preventing rounding/sub-pixel tunneling).
+ */
+export function movementBlockedByWall(from: Point, to: Point, wall: Segment, clearancePx = 0): boolean {
+  if (segmentsIntersect(from, to, wall)) return true;
+  if (clearancePx > 0) {
+    const destDist = pointToSegmentDistance(to, wall);
+    if (destDist < clearancePx) {
+      const startDist = pointToSegmentDistance(from, wall);
+      if (destDist <= startDist + 1e-6) return true;
+    }
+  }
+  return false;
 }
 
 export function distanceBetween(from: Point, to: Point): number {
