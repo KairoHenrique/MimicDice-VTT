@@ -176,6 +176,7 @@ function buildRoomItem(room: RoomSummary): HTMLLIElement {
 
 const roomMenuHandlers: RoomActionHandlers = {
   rename: (room, title, password) => bridge.renameRoom(room.id, title, password),
+  changePassword: (room, newPassword) => bridge.changeRoomPassword(room.id, newPassword),
   remove: (room, password) => bridge.deleteRoom(room.id, password),
   changed: () => renderRooms(),
 };

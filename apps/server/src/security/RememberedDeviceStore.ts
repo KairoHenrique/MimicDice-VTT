@@ -92,6 +92,12 @@ export class RememberedDeviceStore {
     if (this.#devices.length !== before) await this.#persist();
   }
 
+  async forgetWorld(worldId: string): Promise<void> {
+    const before = this.#devices.length;
+    this.#devices = this.#devices.filter((device) => device.worldId !== worldId);
+    if (this.#devices.length !== before) await this.#persist();
+  }
+
   #find(token: string | undefined, worldId: string): StoredDevice | undefined {
     if (!token || !TOKEN_PATTERN.test(token)) return undefined;
     const tokenHash = hashToken(token);

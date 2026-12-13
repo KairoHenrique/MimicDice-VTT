@@ -169,6 +169,23 @@ export class ActiveWorldHolder {
     });
   }
 
+  /** Resets a room's Game Master password from the host launcher, whether the room is open or closed. */
+  changeWorldPassword(worldId: string, newPassword: string): Promise<"ok" | "not-configured"> {
+    return this.#exclusive(async () => {
+      if (worldId === this.#activeWorld?.manifest.id) {
+        return this.#activeWorld.users.resetGameMasterPassword(newPassword);
+      }
+      const database = new WorldDatabase(this.repository.worldDataDirectory(worldId));
+      try {
+        const users = new UserService(await database.collection<UserDocument>("users"), this.passwordHasher);
+        await users.load();
+        return await users.resetGameMasterPassword(newPassword);
+      } finally {
+        await database.close();
+      }
+    });
+  }
+
   /** A closed world only has its users opened, and closed again right after the check. */
   async #acceptsGameMasterPassword(worldId: string, password: string): Promise<boolean> {
     if (worldId === this.#activeWorld?.manifest.id) return this.#activeWorld.users.acceptsGameMasterPassword(password);

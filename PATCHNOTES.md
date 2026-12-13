@@ -1,5 +1,15 @@
 # Notas de versão
 
+## 1.7.12
+
+- **Filtro de busca e tags nas cenas:**
+  - Nova barra de busca na aba **Cenas** para encontrar mapas rapidamente pelo **nome da cena** ou pelo **nome da tag** (inclusive com `#tag` e sem diferenciar acentos ou maiúsculas).
+  - Sistema de **tags coloridas** para organizar suas cenas (ex.: *Cidade*, *Masmorra*, *Combate*), com barra de chips clicáveis, contadores por tag e gerenciador dedicado (`+ Tag`).
+  - Atribua tags clicando no botão de tags em cada cena ou arrastando a cena direto para o chip da tag desejada.
+- **Recuperação / troca de senha da sala no Launcher:**
+  - Nova opção **Trocar senha** no menu (`⋯`) das salas no Launcher para redefinir a senha de mestre caso você tenha esquecido, sem precisar da senha antiga.
+  - Funciona tanto para a sala aberta quanto para salas fechadas, permite deixar sem senha se desejar e invalida logins lembrados anteriores daquela sala.
+
 ## 1.7.11
 
 - **Exportação e importação de fichas prontas (personagens completos):**

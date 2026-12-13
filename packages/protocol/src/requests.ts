@@ -63,6 +63,11 @@ export type DeleteWorldRequest = z.infer<typeof deleteWorldRequestSchema>;
 export const renameWorldRequestSchema = deleteWorldRequestSchema.extend({ title: worldTitleSchema });
 export type RenameWorldRequest = z.infer<typeof renameWorldRequestSchema>;
 
+export const changeWorldPasswordRequestSchema = activateWorldRequestSchema.extend({
+  newPassword: optionalPasswordSchema,
+});
+export type ChangeWorldPasswordRequest = z.infer<typeof changeWorldPasswordRequestSchema>;
+
 /** The table only distinguishes players from Game Masters; intermediate roles are not offered. */
 const assignableRoleSchema = z.union([z.literal(USER_ROLES.PLAYER), z.literal(USER_ROLES.GAMEMASTER)]);
 

@@ -1,12 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { Router } from "express";
-import { activateWorldRequestSchema, createWorldRequestSchema, deleteWorldRequestSchema, renameWorldRequestSchema } from "@tabbletop/protocol";
+import { activateWorldRequestSchema, changeWorldPasswordRequestSchema, createWorldRequestSchema, deleteWorldRequestSchema, renameWorldRequestSchema } from "@tabbletop/protocol";
 import { HttpError } from "../../errors/HttpError";
 import { isHostMachineRequest } from "../../security/clientAddress";
 import type { ServerContext } from "../../ServerContext";
 import { parseRequestBody } from "../requestGuards";
-import { activateWorld, createSwitchLimiter, createWorld, deleteWorld, listWorldSummaries, renameWorld } from "./worldRoutes";
+import { activateWorld, changeWorldPassword, createSwitchLimiter, createWorld, deleteWorld, listWorldSummaries, renameWorld } from "./worldRoutes";
 
 export const LAUNCHER_TOKEN_HEADER = "x-mimicdice-launcher";
 
@@ -57,6 +57,12 @@ export function createLauncherRoutes(context: ServerContext): Router {
   router.post("/worlds/rename", switchLimiter, async (request, response) => {
     const { worldId, title, password } = parseRequestBody(renameWorldRequestSchema, request);
     await renameWorld(context, worldId, title, password);
+    response.json({ id: worldId });
+  });
+
+  router.post("/worlds/password", switchLimiter, async (request, response) => {
+    const { worldId, newPassword } = parseRequestBody(changeWorldPasswordRequestSchema, request);
+    await changeWorldPassword(context, worldId, newPassword);
     response.json({ id: worldId });
   });
 

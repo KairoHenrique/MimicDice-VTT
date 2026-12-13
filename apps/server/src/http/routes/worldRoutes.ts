@@ -28,7 +28,7 @@ export async function activateWorld(context: ServerContext, worldId: string): Pr
   if (worldId === context.activeWorld.current?.manifest.id) return;
   if (!(await context.worlds.worldExists(worldId))) throw HttpError.notFound("Sala não encontrada");
   await context.activeWorld.switchTo(worldId).catch((error: unknown) => {
-    context.logger.error("Falha ao trocar de sala", error);
+    context.logger.error("Falha ao abrir sala", error);
     throw HttpError.conflict("Não foi possível abrir a sala agora.");
   });
   context.logger.info("Sala aberta", { worldId });
@@ -55,6 +55,17 @@ export async function renameWorld(context: ServerContext, worldId: string, title
   });
   if (!authorized) throw HttpError.unauthorized(WRONG_GAME_MASTER_PASSWORD);
   context.logger.info("Sala renomeada", { worldId });
+}
+
+export async function changeWorldPassword(context: ServerContext, worldId: string, newPassword: string): Promise<void> {
+  if (!(await context.worlds.worldExists(worldId))) throw HttpError.notFound("Sala não encontrada");
+  const outcome = await context.activeWorld.changeWorldPassword(worldId, newPassword).catch((error: unknown) => {
+    context.logger.error("Falha ao trocar senha da sala", error);
+    throw HttpError.conflict("Não foi possível trocar a senha da sala agora.");
+  });
+  if (outcome === "not-configured") throw HttpError.conflict("Esta sala ainda não foi configurada. Abra a sala primeiro para criar o mestre.");
+  await context.rememberedDevices.forgetWorld(worldId);
+  context.logger.info("Senha da sala redefinida", { worldId, passwordless: newPassword === "" });
 }
 
 /** Game Master only: list the tables (worlds) on this PC, open another one or start a new one. Each has its own GM password. */

@@ -184,6 +184,9 @@ class DesktopApplication {
     });
     handle(IPC_CHANNELS.deleteRoom, (_event, worldId, password) => (this.#serverState === "running" ? this.#rooms.delete(worldId, password) : serverDown));
     handle(IPC_CHANNELS.renameRoom, (_event, worldId, title, password) => (this.#serverState === "running" ? this.#rooms.rename(worldId, title, password) : serverDown));
+    handle(IPC_CHANNELS.changeRoomPassword, (_event, worldId, newPassword) =>
+      this.#serverState === "running" ? this.#rooms.changePassword(worldId, newPassword) : serverDown,
+    );
   }
 
   #restrictPermissions(): void {

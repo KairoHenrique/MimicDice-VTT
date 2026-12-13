@@ -2,6 +2,7 @@ import type { ClientSettings } from "@tabbletop/api";
 import { LANGUAGE_NAMES } from "@tabbletop/i18n";
 import { systemLanguage } from "./languagePreference";
 import { ACTOR_CATEGORIES_SETTING } from "../ui/actors/actorCategoryStore";
+import { SCENE_TAGS_SETTING } from "../ui/scenes/sceneTagStore";
 import { DEFAULT_TEMPLATES_SETTING, MIMICDICE_SETTINGS_NAMESPACE, SHEET_TEMPLATES_SETTING } from "../ui/sheets/layout/sheetTemplateStore";
 import { registerTableSettings } from "./tableControls";
 
@@ -101,9 +102,11 @@ export function registerCoreSettings(settings: ClientSettings): void {
 /** Sheet models are shared with the world; actor categories are the GM's private view (user scope). */
 function registerMimicDiceSettings(settings: ClientSettings): void {
   const rerenderActors = () => void ui.actors?.render();
+  const rerenderScenes = () => void ui.scenes?.render();
   settings.register(MIMICDICE_SETTINGS_NAMESPACE, SHEET_TEMPLATES_SETTING, { name: "Modelos de ficha", scope: "world", config: false, type: Object, default: { templates: [] } });
   settings.register(MIMICDICE_SETTINGS_NAMESPACE, DEFAULT_TEMPLATES_SETTING, { name: "Ficha padrão por tipo", scope: "world", config: false, type: Object, default: {} });
   settings.register(MIMICDICE_SETTINGS_NAMESPACE, ACTOR_CATEGORIES_SETTING, { name: "Categorias de atores", scope: "user", config: false, type: Object, default: { categories: [] }, onChange: rerenderActors });
+  settings.register(MIMICDICE_SETTINGS_NAMESPACE, SCENE_TAGS_SETTING, { name: "Tags de cenas", scope: "user", config: false, type: Object, default: { tags: [] }, onChange: rerenderScenes });
 }
 
 /** Hidden core settings that popular packages read; they keep Foundry's names and defaults. */

@@ -12,6 +12,7 @@ const bridge: DesktopBridge = {
   openRoom: (worldId: string) => ipcRenderer.invoke(IPC_CHANNELS.openRoom, worldId),
   deleteRoom: (worldId: string, password: string) => ipcRenderer.invoke(IPC_CHANNELS.deleteRoom, worldId, password),
   renameRoom: (worldId: string, title: string, password: string) => ipcRenderer.invoke(IPC_CHANNELS.renameRoom, worldId, title, password),
+  changeRoomPassword: (worldId: string, newPassword: string) => ipcRenderer.invoke(IPC_CHANNELS.changeRoomPassword, worldId, newPassword),
   checkUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.checkUpdate),
   installUpdate: () => ipcRenderer.invoke(IPC_CHANNELS.installUpdate),
   setTunnel: (enabled: boolean) => ipcRenderer.invoke(IPC_CHANNELS.setTunnel, enabled),

@@ -12,6 +12,7 @@ export const IPC_CHANNELS = Object.freeze({
   openRoom: "launcher:open-room",
   deleteRoom: "launcher:delete-room",
   renameRoom: "launcher:rename-room",
+  changeRoomPassword: "launcher:change-room-password",
   checkUpdate: "launcher:check-update",
   installUpdate: "launcher:install-update",
   setTunnel: "launcher:set-tunnel",
@@ -71,6 +72,7 @@ export interface DesktopBridge {
   openRoom(worldId: string): Promise<RoomsResult<{ id: string }>>;
   deleteRoom(worldId: string, password: string): Promise<RoomsResult<{ id: string }>>;
   renameRoom(worldId: string, title: string, password: string): Promise<RoomsResult<{ id: string }>>;
+  changeRoomPassword(worldId: string, newPassword: string): Promise<RoomsResult<{ id: string }>>;
   checkUpdate(): Promise<void>;
   installUpdate(): Promise<void>;
   setTunnel(enabled: boolean): Promise<void>;

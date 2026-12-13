@@ -1,6 +1,5 @@
 import type { ApplicationConfiguration } from "@tabbletop/api";
 import { h } from "../../views/dom";
-import { createSampleScenes } from "../canvas/sampleScenes";
 import { DocumentOwnershipConfig } from "../documents/DocumentOwnershipConfig";
 import { describeVisibility } from "../documents/ownershipLevels";
 import { DomApplication } from "../DomApplication";
@@ -194,52 +193,6 @@ export class JournalDirectory extends DocumentDirectory {
   static override tabName = "journal";
   static override tabLabel = "Diário";
   static override tabIcon = "fa-solid fa-book-open";
-}
-
-/** Scenes: a click views the scene (GM only sees inactive ones); extra buttons activate or configure it. */
-export class SceneDirectory extends DocumentDirectory {
-  static override documentName = "Scene";
-  static override tabName = "scenes";
-  static override tabLabel = "Cenas";
-  static override tabIcon = "fa-solid fa-map";
-
-  /** Players are moved between scenes by the GM, so the list would only offer actions they cannot take. */
-  static override isAvailableToUser(): boolean {
-    return game.user.isGM;
-  }
-
-  protected override onEntryClick(entry: any): void {
-    void entry.view();
-  }
-
-  protected override entryThumbnail(entry: any): HTMLElement {
-    const thumbnail = entry.thumbnail;
-    return thumbnail ? h("img", { class: "thumbnail", src: thumbnail, alt: "", loading: "lazy" }) : h("i", { class: `thumbnail fa-solid ${entry.active ? "fa-bullseye" : "fa-map"}` });
-  }
-
-  protected override buildToolbar(): Node[] {
-    if (!game.user.isGM) return [];
-    const button = h("button", { type: "button", class: "sample-scenes", title: "Cria uma taverna, uma floresta e uma masmorra prontas para testar" }, h("i", { class: "fa-solid fa-wand-magic-sparkles" }), " Cenas de exemplo");
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        const created = await createSampleScenes();
-        ui.notifications.info(created > 0 ? `${created} cena(s) de exemplo criada(s).` : "As cenas de exemplo já existem.");
-      } catch {
-        ui.notifications.error("Não foi possível criar as cenas de exemplo.");
-      } finally {
-        button.disabled = false;
-      }
-    });
-    return [button];
-  }
-
-  protected override buildExtraControls(entry: any): HTMLElement[] {
-    if (!game.user.isGM) return [];
-    const controls = [this.control("fa-solid fa-gear", "Configurar cena", () => entry.sheet?.render(true))];
-    if (!entry.active) controls.unshift(this.control("fa-solid fa-play", "Ativar para todos", () => entry.activate()));
-    return controls;
-  }
 }
 
 /** Compendium packs are not supported yet; the class exists so packages can wrap its prototype. */

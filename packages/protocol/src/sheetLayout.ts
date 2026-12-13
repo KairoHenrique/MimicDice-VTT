@@ -6,6 +6,7 @@ export type ActorRole = (typeof ACTOR_ROLES)[number];
 export const SHEET_FIELD_KEY_PATTERN = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_SAVED_SHEET_TEMPLATES = 50;
 export const MAX_ACTOR_CATEGORIES = 40;
+export const MAX_SCENE_TAGS = 40;
 export const MAX_PIPS = 20;
 
 export const SHEET_GRID_COLUMNS = 12;
@@ -232,3 +233,16 @@ export const actorCategoriesSchema = z.object({
   categories: z.array(actorCategorySchema).max(MAX_ACTOR_CATEGORIES),
 });
 export type ActorCategories = z.infer<typeof actorCategoriesSchema>;
+
+export const sceneTagSchema = z.object({
+  id: localIdSchema,
+  name: z.string().trim().min(1).max(40),
+  color: colorSchema,
+  sceneIds: z.array(documentIdSchema).max(2000),
+});
+export type SceneTag = z.infer<typeof sceneTagSchema>;
+
+export const sceneTagsSchema = z.object({
+  tags: z.array(sceneTagSchema).max(MAX_SCENE_TAGS),
+});
+export type SceneTags = z.infer<typeof sceneTagsSchema>;

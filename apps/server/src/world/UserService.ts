@@ -198,6 +198,19 @@ export class UserService {
     return false;
   }
 
+  /** Resets the password of every Game Master account in this world (host-only recovery from the launcher). */
+  async resetGameMasterPassword(newPassword: string): Promise<"ok" | "not-configured"> {
+    const gameMasters = this.listGameMasters();
+    if (gameMasters.length === 0) return "not-configured";
+    const passwordHash = await this.#hashOrNone(newPassword);
+    for (const gameMaster of gameMasters) {
+      const updated: UserDocument = { ...gameMaster, passwordHash };
+      await this.store.put(updated);
+      this.#usersById.set(gameMaster._id, updated);
+    }
+    return "ok";
+  }
+
   async verifyCredentials(userId: string, plainPassword: string): Promise<UserDocument | undefined> {
     const user = this.#usersById.get(userId);
     if (!user) {

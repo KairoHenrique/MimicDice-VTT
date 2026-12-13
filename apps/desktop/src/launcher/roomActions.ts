@@ -3,6 +3,7 @@ import type { RoomSummary, RoomsResult } from "../ipcChannels";
 
 export interface RoomActionHandlers {
   rename(room: RoomSummary, title: string, password: string): Promise<RoomsResult<{ id: string }>>;
+  changePassword(room: RoomSummary, newPassword: string): Promise<RoomsResult<{ id: string }>>;
   remove(room: RoomSummary, password: string): Promise<RoomsResult<{ id: string }>>;
   /** Called after a successful change so the list is drawn again. */
   changed(): Promise<void>;
@@ -15,8 +16,12 @@ interface PasswordDialogOptions {
   danger: boolean;
   /** When set, the dialog also asks for a new name starting from this value. */
   initialName?: string;
+  /** When false, hides the current-password field (used for host-side password recovery). */
+  askCurrentPassword?: boolean;
+  /** When true, the dialog asks for a new password and confirmation. */
+  askNewPassword?: boolean;
   /** Returns an error message to keep the dialog open, or null when done. */
-  submit(name: string, password: string): Promise<string | null>;
+  submit(values: { name: string; password: string; newPassword: string; confirmPassword: string }): Promise<string | null>;
 }
 
 function element<T extends HTMLElement>(id: string): T {
@@ -44,13 +49,14 @@ export function buildRoomMenu(room: RoomSummary, handlers: RoomActionHandlers): 
   menu.setAttribute("role", "menu");
   menu.hidden = true;
   const renameItem = menuItem(t("Trocar nome"), () => openRenameDialog(room, handlers));
+  const passwordItem = menuItem(t("Trocar senha"), () => openChangePasswordDialog(room, handlers));
   const deleteItem = menuItem(t("Excluir"), () => openDeleteDialog(room, handlers));
   deleteItem.classList.add("danger");
   if (room.active) {
     deleteItem.disabled = true;
     deleteItem.title = t("Abra outra sala antes de excluir esta.");
   }
-  menu.append(renameItem, deleteItem);
+  menu.append(renameItem, passwordItem, deleteItem);
 
   const close = () => {
     menu.hidden = true;
@@ -100,11 +106,29 @@ function openRenameDialog(room: RoomSummary, handlers: RoomActionHandlers): void
     confirmLabel: t("Salvar nome"),
     danger: false,
     initialName: room.title,
-    submit: async (name, password) => {
+    submit: async ({ name, password }) => {
       const title = name.trim();
       if (!title) return t("Digite um nome.");
       if (title === room.title) return null;
       return finish(await handlers.rename(room, title, password), handlers);
+    },
+  });
+}
+
+function openChangePasswordDialog(room: RoomSummary, handlers: RoomActionHandlers): void {
+  openPasswordDialog({
+    title: t("Trocar a senha da sala"),
+    text: t(`Esqueceu a senha? Defina uma nova senha de mestre para "${room.title}".`),
+    confirmLabel: t("Salvar senha"),
+    danger: false,
+    askCurrentPassword: false,
+    askNewPassword: true,
+    submit: async ({ newPassword, confirmPassword }) => {
+      if (newPassword !== confirmPassword) return t("As senhas novas não conferem.");
+      if (newPassword === "" && !window.confirm(t("Sem senha, qualquer pessoa que abrir o link da mesa pode entrar como mestre. Continuar?"))) {
+        return null;
+      }
+      return finish(await handlers.changePassword(room, newPassword), handlers);
     },
   });
 }
@@ -115,7 +139,7 @@ function openDeleteDialog(room: RoomSummary, handlers: RoomActionHandlers): void
     text: t("Personagens, cenas, chat e jogadores dessa sala serão apagados e não dá para desfazer. A pasta de arquivos (mapas e imagens) continua em rpgs."),
     confirmLabel: t("Excluir para sempre"),
     danger: true,
-    submit: async (_name, password) => finish(await handlers.remove(room, password), handlers),
+    submit: async ({ password }) => finish(await handlers.remove(room, password), handlers),
   });
 }
 
@@ -130,7 +154,14 @@ function openPasswordDialog(options: PasswordDialogOptions): void {
   const form = element<HTMLFormElement>("room-dialog-form");
   const nameField = element("room-dialog-name-field");
   const nameInput = element<HTMLInputElement>("room-dialog-name");
+  const passwordField = element("room-dialog-password-field");
+  const passwordHint = element("room-dialog-password-hint");
   const passwordInput = element<HTMLInputElement>("room-dialog-password");
+  const newPasswordField = element("room-dialog-new-password-field");
+  const newPasswordInput = element<HTMLInputElement>("room-dialog-new-password");
+  const confirmPasswordField = element("room-dialog-confirm-password-field");
+  const confirmPasswordInput = element<HTMLInputElement>("room-dialog-confirm-password");
+  const newPasswordHint = element("room-dialog-new-password-hint");
   const errorText = element("room-dialog-error");
   const confirm = element<HTMLButtonElement>("room-dialog-confirm");
   const cancel = element<HTMLButtonElement>("room-dialog-cancel");
@@ -139,7 +170,16 @@ function openPasswordDialog(options: PasswordDialogOptions): void {
   element("room-dialog-text").textContent = options.text;
   nameField.hidden = options.initialName === undefined;
   nameInput.value = options.initialName ?? "";
+  const askCurrentPassword = options.askCurrentPassword !== false;
+  passwordField.hidden = !askCurrentPassword;
+  passwordHint.hidden = !askCurrentPassword;
   passwordInput.value = "";
+  const askNewPassword = options.askNewPassword === true;
+  newPasswordField.hidden = !askNewPassword;
+  confirmPasswordField.hidden = !askNewPassword;
+  newPasswordHint.hidden = !askNewPassword;
+  newPasswordInput.value = "";
+  confirmPasswordInput.value = "";
   errorText.hidden = true;
   confirm.textContent = options.confirmLabel;
   confirm.className = options.danger ? "danger" : "accent";
@@ -153,10 +193,15 @@ function openPasswordDialog(options: PasswordDialogOptions): void {
     event.preventDefault();
     confirm.disabled = true;
     try {
-      const error = await options.submit(nameInput.value, passwordInput.value);
+      const error = await options.submit({
+        name: nameInput.value,
+        password: passwordInput.value,
+        newPassword: newPasswordInput.value,
+        confirmPassword: confirmPasswordInput.value,
+      });
       if (error === null) return dialog.close();
       showError(error);
-      passwordInput.select();
+      (askCurrentPassword ? passwordInput : newPasswordInput).select();
     } finally {
       confirm.disabled = false;
     }
@@ -168,11 +213,14 @@ function openPasswordDialog(options: PasswordDialogOptions): void {
       form.removeEventListener("submit", onSubmit);
       cancel.removeEventListener("click", onCancel);
       passwordInput.value = "";
+      newPasswordInput.value = "";
+      confirmPasswordInput.value = "";
     },
     { once: true },
   );
   form.addEventListener("submit", onSubmit);
   cancel.addEventListener("click", onCancel);
   dialog.showModal();
-  (options.initialName === undefined ? passwordInput : nameInput).focus();
+  const initialFocus = options.initialName !== undefined ? nameInput : askCurrentPassword ? passwordInput : newPasswordInput;
+  initialFocus.focus();
 }

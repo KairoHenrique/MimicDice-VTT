@@ -107,6 +107,23 @@ describe("acceptsGameMasterPassword", () => {
     expect(await openRoom.acceptsGameMasterPassword("")).toBe(true);
     expect(await new UserService(memoryStore(), checkingHasher).acceptsGameMasterPassword("")).toBe(true);
   });
+
+  it("resets forgotten Game Master passwords from the host launcher without affecting players", async () => {
+    const empty = new UserService(memoryStore(), checkingHasher);
+    expect(await empty.resetGameMasterPassword("nova")).toBe("not-configured");
+
+    const service = new UserService(memoryStore(), checkingHasher);
+    await service.createUser({ name: "Mestre", password: "esquecida", role: USER_ROLES.GAMEMASTER });
+    const player = await service.createUser({ name: "Lyra", password: "da-lyra", role: USER_ROLES.PLAYER });
+
+    expect(await service.resetGameMasterPassword("nova-senha")).toBe("ok");
+    expect(await service.acceptsGameMasterPassword("esquecida")).toBe(false);
+    expect(await service.acceptsGameMasterPassword("nova-senha")).toBe(true);
+    expect(service.getUser(player._id)?.passwordHash).toBe("hash:da-lyra");
+
+    expect(await service.resetGameMasterPassword("")).toBe("ok");
+    expect(await service.acceptsGameMasterPassword("")).toBe(true);
+  });
 });
 
 describe("importUser", () => {
